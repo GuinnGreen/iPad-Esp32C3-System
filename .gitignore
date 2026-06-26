@@ -5,3 +5,5 @@ node_modules/
 .superpowers/
 tsconfig.tsbuildinfo
 firmware/esp32-c3-scanner/config.h
+.vercel
+.env*

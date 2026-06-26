@@ -16,6 +16,12 @@ npm run dev
 The Supabase cloud project is linked with `supabase/config.toml`. Keep `.env.local`
 and `firmware/esp32-c3-scanner/config.h` private.
 
+Production URL:
+
+```text
+https://ipad-esp32-ble-inventory.vercel.app
+```
+
 Required Vercel production environment variables:
 
 ```text
