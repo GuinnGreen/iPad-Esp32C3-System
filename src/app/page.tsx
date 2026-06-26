@@ -1,6 +1,9 @@
 import React from "react";
+import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { CartStatusTable } from "@/components/CartStatusTable";
 import { getAdminCarts, type AdminCart, type AdminDataSupabase } from "@/lib/adminData";
+import { adminPageDataErrorMessage, logAdminPageError } from "@/lib/adminPageError";
+import { isAdminSecretConfigured, isPageAdminAuthorized } from "@/lib/pageAuth";
 import { createServiceSupabaseClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +13,21 @@ type PageState =
   | { kind: "error"; title: string; message: string };
 
 export default async function DashboardPage() {
+  const isAuthorized = await isPageAdminAuthorized();
+  if (!isAuthorized) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-xl font-semibold tracking-normal text-zinc-950">充電車總覽</h1>
+            <p className="mt-1 text-sm text-zinc-600">登入後檢視每台充電車的 iPad 數量與掃描器回報狀態。</p>
+          </div>
+        </div>
+        <AdminLoginPanel isConfigured={isAdminSecretConfigured()} />
+      </main>
+    );
+  }
+
   const state = await loadCarts();
 
   return (
@@ -41,10 +59,12 @@ async function loadCarts(): Promise<PageState> {
 }
 
 function toPageError(error: unknown, title: string): PageState {
+  logAdminPageError(error);
+
   return {
     kind: "error",
     title,
-    message: error instanceof Error ? error.message : "伺服器設定或資料庫連線尚未完成。"
+    message: adminPageDataErrorMessage
   };
 }
 

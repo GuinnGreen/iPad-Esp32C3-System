@@ -1,6 +1,9 @@
 import React from "react";
+import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { AnomalyTable } from "@/components/AnomalyTable";
 import { getAdminAnomalies, type AdminAnomaly, type AdminDataSupabase } from "@/lib/adminData";
+import { adminPageDataErrorMessage, logAdminPageError } from "@/lib/adminPageError";
+import { isAdminSecretConfigured, isPageAdminAuthorized } from "@/lib/pageAuth";
 import { createServiceSupabaseClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +13,19 @@ type PageState =
   | { kind: "error"; title: string; message: string };
 
 export default async function AnomaliesPage() {
+  const isAuthorized = await isPageAdminAuthorized();
+  if (!isAuthorized) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="mb-5">
+          <h1 className="text-xl font-semibold tracking-normal text-zinc-950">異常清單</h1>
+          <p className="mt-1 text-sm text-zinc-600">登入後檢視疑似缺少與非預期設備統計。</p>
+        </div>
+        <AdminLoginPanel isConfigured={isAdminSecretConfigured()} />
+      </main>
+    );
+  }
+
   const state = await loadAnomalies();
 
   return (
@@ -34,10 +50,12 @@ async function loadAnomalies(): Promise<PageState> {
     const { anomalies } = await getAdminAnomalies(supabase);
     return { kind: "ready", anomalies };
   } catch (error) {
+    logAdminPageError(error);
+
     return {
       kind: "error",
       title: "無法載入異常資料",
-      message: error instanceof Error ? error.message : "伺服器設定或資料庫連線尚未完成。"
+      message: adminPageDataErrorMessage
     };
   }
 }

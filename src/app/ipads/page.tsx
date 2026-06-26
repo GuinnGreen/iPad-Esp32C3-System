@@ -1,6 +1,9 @@
 import React from "react";
+import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { IpadSearch } from "@/components/IpadSearch";
 import { getAdminIpads, type AdminDataSupabase, type AdminIpad } from "@/lib/adminData";
+import { adminPageDataErrorMessage, logAdminPageError } from "@/lib/adminPageError";
+import { isAdminSecretConfigured, isPageAdminAuthorized } from "@/lib/pageAuth";
 import { createServiceSupabaseClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +21,19 @@ type PageState =
 export default async function IpadsPage({ searchParams }: IpadsPageProps) {
   const params = await searchParams;
   const query = getSingleParam(params?.q);
+  const isAuthorized = await isPageAdminAuthorized();
+  if (!isAuthorized) {
+    return (
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+        <div className="mb-5">
+          <h1 className="text-xl font-semibold tracking-normal text-zinc-950">搜尋 iPad</h1>
+          <p className="mt-1 text-sm text-zinc-600">登入後依名稱、Username、序號或 UDID 搜尋設備。</p>
+        </div>
+        <AdminLoginPanel isConfigured={isAdminSecretConfigured()} />
+      </main>
+    );
+  }
+
   const state = await loadIpads(query);
 
   return (
@@ -45,10 +61,12 @@ async function loadIpads(query: string): Promise<PageState> {
     const { ipads } = await getAdminIpads(supabase, query);
     return { kind: "ready", ipads };
   } catch (error) {
+    logAdminPageError(error);
+
     return {
       kind: "error",
       title: "無法載入 iPad 資料",
-      message: error instanceof Error ? error.message : "伺服器設定或資料庫連線尚未完成。"
+      message: adminPageDataErrorMessage
     };
   }
 }
