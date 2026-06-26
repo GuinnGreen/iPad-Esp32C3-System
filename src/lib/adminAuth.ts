@@ -2,6 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 
 import type { NextRequest } from "next/server";
 
+import { adminPageCookieName } from "./pageAuth";
+
 const adminSecretHeader = "x-admin-secret";
 
 export function assertAdminRequest(request: NextRequest): void {
@@ -10,7 +12,7 @@ export function assertAdminRequest(request: NextRequest): void {
     throw new Error("ADMIN_SHARED_SECRET is required");
   }
 
-  const providedSecret = request.headers.get(adminSecretHeader) ?? "";
+  const providedSecret = request.headers.get(adminSecretHeader) ?? request.cookies.get(adminPageCookieName)?.value ?? "";
   if (!secretsMatch(providedSecret, expectedSecret)) {
     throw new Error("Unauthorized admin request");
   }

@@ -8,12 +8,56 @@
 
 body {
   margin: 0;
-  background: #f7f8fa;
-  color: #171717;
-  font-family: Arial, Helvetica, sans-serif;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(201, 216, 192, 0.48), transparent 28rem),
+    radial-gradient(circle at 88% 14%, rgba(192, 211, 215, 0.44), transparent 26rem),
+    linear-gradient(135deg, #f6f4ef 0%, #eef2ef 45%, #f7f5f1 100%);
+  color: #1c1a17;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Noto Sans TC", "Helvetica Neue", Arial, sans-serif;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+.glass-panel {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 22px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.42));
+  box-shadow: 0 18px 50px rgba(64, 73, 67, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(22px) saturate(1.12);
+}
+
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  line-height: 1rem;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.admin-table th {
+  padding: 0.75rem 1rem;
+  color: #6d6760;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.admin-table td {
+  padding: 0.8rem 1rem;
+  border-top: 1px solid rgba(120, 113, 108, 0.13);
 }

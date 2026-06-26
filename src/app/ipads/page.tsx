@@ -1,6 +1,7 @@
 import React from "react";
 import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { IpadSearch } from "@/components/IpadSearch";
+import { GlassPanel, PageHeader } from "@/components/ui";
 import { getAdminIpads, type AdminDataSupabase, type AdminIpad } from "@/lib/adminData";
 import { adminPageDataErrorMessage, logAdminPageError } from "@/lib/adminPageError";
 import { isAdminSecretConfigured, isPageAdminAuthorized } from "@/lib/pageAuth";
@@ -25,10 +26,7 @@ export default async function IpadsPage({ searchParams }: IpadsPageProps) {
   if (!isAuthorized) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="mb-5">
-          <h1 className="text-xl font-semibold tracking-normal text-zinc-950">搜尋 iPad</h1>
-          <p className="mt-1 text-sm text-zinc-600">登入後依名稱、Username、序號或 UDID 搜尋設備。</p>
-        </div>
+        <PageHeader title="搜尋 iPad" description="登入後依名稱、Username、序號或 UDID 搜尋設備。" />
         <AdminLoginPanel isConfigured={isAdminSecretConfigured()} />
       </main>
     );
@@ -38,10 +36,7 @@ export default async function IpadsPage({ searchParams }: IpadsPageProps) {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold tracking-normal text-zinc-950">搜尋 iPad</h1>
-        <p className="mt-1 text-sm text-zinc-600">依名稱、Username、序號或 UDID 搜尋設備，最多顯示 50 筆。</p>
-      </div>
+      <PageHeader title="搜尋 iPad" description="依名稱、Username、序號或 UDID 搜尋設備，最多顯示 50 筆。" />
 
       {state.kind === "ready" ? (
         <IpadSearch query={query} ipads={state.ipads} />
@@ -80,9 +75,9 @@ function getSingleParam(value: string | string[] | undefined): string {
 
 function ConfigMessage({ title, message }: { title: string; message: string }) {
   return (
-    <div className="border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
+    <GlassPanel className="p-4 text-sm text-amber-900">
       <p className="font-semibold">{title}</p>
       <p className="mt-1">{message}</p>
-    </div>
+    </GlassPanel>
   );
 }

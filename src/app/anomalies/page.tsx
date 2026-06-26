@@ -1,6 +1,7 @@
 import React from "react";
 import { AdminLoginPanel } from "@/components/AdminLoginPanel";
 import { AnomalyTable } from "@/components/AnomalyTable";
+import { GlassPanel, PageHeader } from "@/components/ui";
 import { getAdminAnomalies, type AdminAnomaly, type AdminDataSupabase } from "@/lib/adminData";
 import { adminPageDataErrorMessage, logAdminPageError } from "@/lib/adminPageError";
 import { isAdminSecretConfigured, isPageAdminAuthorized } from "@/lib/pageAuth";
@@ -17,10 +18,7 @@ export default async function AnomaliesPage() {
   if (!isAuthorized) {
     return (
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-        <div className="mb-5">
-          <h1 className="text-xl font-semibold tracking-normal text-zinc-950">異常清單</h1>
-          <p className="mt-1 text-sm text-zinc-600">登入後檢視疑似缺少與非預期設備統計。</p>
-        </div>
+        <PageHeader title="異常清單" description="登入後檢視疑似缺少與非預期設備統計。" />
         <AdminLoginPanel isConfigured={isAdminSecretConfigured()} />
       </main>
     );
@@ -30,10 +28,7 @@ export default async function AnomaliesPage() {
 
   return (
     <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
-      <div className="mb-5">
-        <h1 className="text-xl font-semibold tracking-normal text-zinc-950">異常清單</h1>
-        <p className="mt-1 text-sm text-zinc-600">列出最近非正常狀態快照，包含疑似缺少與非預期設備統計。</p>
-      </div>
+      <PageHeader title="異常清單" description="列出最近非正常狀態快照，包含疑似缺少與非預期設備統計。" />
 
       {state.kind === "ready" ? (
         <AnomalyTable anomalies={state.anomalies} />
@@ -62,9 +57,9 @@ async function loadAnomalies(): Promise<PageState> {
 
 function ConfigMessage({ title, message }: { title: string; message: string }) {
   return (
-    <div className="border border-amber-200 bg-amber-50 px-4 py-4 text-sm text-amber-900">
+    <GlassPanel className="p-4 text-sm text-amber-900">
       <p className="font-semibold">{title}</p>
       <p className="mt-1">{message}</p>
-    </div>
+    </GlassPanel>
   );
 }

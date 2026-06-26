@@ -1,4 +1,5 @@
 import React from "react";
+import { DataTableShell, GlassPanel, StatusBadge } from "@/components/ui";
 import type { AdminAnomaly } from "@/lib/adminData";
 
 type AnomalyTableProps = {
@@ -7,42 +8,55 @@ type AnomalyTableProps = {
 
 export function AnomalyTable({ anomalies }: AnomalyTableProps) {
   if (anomalies.length === 0) {
-    return <p className="border border-zinc-200 bg-white px-4 py-6 text-sm text-zinc-600">目前沒有異常快照。</p>;
+    return (
+      <GlassPanel className="p-5 text-sm text-stone-600">
+        <p>目前沒有異常快照。</p>
+      </GlassPanel>
+    );
   }
 
   return (
-    <div className="overflow-x-auto border border-zinc-200 bg-white">
-      <table className="min-w-[980px] w-full border-collapse text-left text-sm">
-        <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-normal text-zinc-600">
+    <DataTableShell>
+      <table className="admin-table min-w-[980px]">
+        <thead>
           <tr>
-            <th className="px-3 py-2">時間</th>
-            <th className="px-3 py-2">充電車</th>
-            <th className="px-3 py-2">狀態</th>
-            <th className="px-3 py-2 text-right">應到</th>
-            <th className="px-3 py-2 text-right">疑似缺少</th>
-            <th className="px-3 py-2 text-right">非預期</th>
-            <th className="px-3 py-2">摘要</th>
+            <th>時間</th>
+            <th>充電車</th>
+            <th>狀態</th>
+            <th className="text-right">應到</th>
+            <th className="text-right">疑似缺少</th>
+            <th className="text-right">非預期</th>
+            <th>摘要</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody>
           {anomalies.map((anomaly) => (
-            <tr key={anomaly.id} className="align-top hover:bg-zinc-50">
-              <td className="whitespace-nowrap px-3 py-2 text-zinc-700">{formatDateTime(anomaly.calculated_at)}</td>
-              <td className="px-3 py-2 font-medium text-zinc-950">
-                {anomaly.cart ? `${anomaly.cart.cart_code} / ${anomaly.cart.name}` : "未知充電車"}
+            <tr key={anomaly.id} className="align-top hover:bg-white/50">
+              <td className="whitespace-nowrap text-stone-700">{formatDateTime(anomaly.calculated_at)}</td>
+              <td className="font-medium text-stone-950">
+                {anomaly.cart ? (
+                  <span className="inline-flex items-center gap-2">
+                    <span className="rounded-lg bg-mist-100 px-2 py-1 font-mono text-xs font-semibold text-mist-800">
+                      {anomaly.cart.cart_code}
+                    </span>
+                    <span>{anomaly.cart.name}</span>
+                  </span>
+                ) : (
+                  "未知充電車"
+                )}
               </td>
-              <td className="whitespace-nowrap px-3 py-2">
-                <span className={getStatusClass(anomaly.status)}>{formatStatus(anomaly.status)}</span>
+              <td className="whitespace-nowrap">
+                <StatusBadge tone={getStatusTone(anomaly.status)}>{formatStatus(anomaly.status)}</StatusBadge>
               </td>
-              <td className="px-3 py-2 text-right text-zinc-700">{anomaly.expected_count}</td>
-              <td className="px-3 py-2 text-right text-zinc-700">{anomaly.suspected_missing_count}</td>
-              <td className="px-3 py-2 text-right text-zinc-700">{anomaly.unexpected_count}</td>
-              <td className="max-w-xl px-3 py-2 text-zinc-700">{summarizeDetails(anomaly.details)}</td>
+              <td className="text-right text-stone-700">{anomaly.expected_count}</td>
+              <td className="text-right font-semibold text-rose-700">{anomaly.suspected_missing_count}</td>
+              <td className="text-right font-semibold text-amber-700">{anomaly.unexpected_count}</td>
+              <td className="max-w-xl text-stone-700">{summarizeDetails(anomaly.details)}</td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTableShell>
   );
 }
 
@@ -93,9 +107,10 @@ function formatStatus(status: string): string {
   return status;
 }
 
-function getStatusClass(status: string): string {
-  const color = status === "offline" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-800";
-  return `inline-flex rounded px-2 py-1 text-xs font-semibold ${color}`;
+function getStatusTone(status: string): "warning" | "offline" | "muted" {
+  if (status === "warning") return "warning";
+  if (status === "offline") return "offline";
+  return "muted";
 }
 
 function formatDateTime(value: string): string {

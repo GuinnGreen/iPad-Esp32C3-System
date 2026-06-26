@@ -1,4 +1,5 @@
 import React from "react";
+import { DataTableShell, GlassPanel, StatusBadge } from "@/components/ui";
 import type { AdminCart } from "@/lib/adminData";
 
 type CartStatusTableProps = {
@@ -7,49 +8,53 @@ type CartStatusTableProps = {
 
 export function CartStatusTable({ carts }: CartStatusTableProps) {
   if (carts.length === 0) {
-    return <p className="border border-zinc-200 bg-white px-4 py-6 text-sm text-zinc-600">目前沒有充電車資料。</p>;
+    return (
+      <GlassPanel className="p-5 text-sm text-stone-600">
+        <p>目前沒有充電車資料。</p>
+      </GlassPanel>
+    );
   }
 
   return (
-    <div className="overflow-x-auto border border-zinc-200 bg-white">
-      <table className="min-w-[760px] w-full border-collapse text-left text-sm">
-        <thead className="border-b border-zinc-200 bg-zinc-50 text-xs font-semibold uppercase tracking-normal text-zinc-600">
+    <DataTableShell>
+      <table className="admin-table min-w-[760px]">
+        <thead>
           <tr>
-            <th className="px-3 py-2">車號</th>
-            <th className="px-3 py-2">名稱</th>
-            <th className="px-3 py-2 text-right">iPad 數</th>
-            <th className="px-3 py-2">掃描器</th>
-            <th className="px-3 py-2">最後回報</th>
-            <th className="px-3 py-2">狀態</th>
+            <th>車號</th>
+            <th>名稱</th>
+            <th className="text-right">iPad 數</th>
+            <th>掃描器</th>
+            <th>最後回報</th>
+            <th>狀態</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-zinc-100">
+        <tbody>
           {carts.map((cart) => (
-            <tr key={cart.id} className="align-top hover:bg-zinc-50">
-              <td className="whitespace-nowrap px-3 py-2 font-mono text-sm text-zinc-950">{cart.cart_code}</td>
-              <td className="px-3 py-2 font-medium text-zinc-950">{cart.name}</td>
-              <td className="whitespace-nowrap px-3 py-2 text-right text-zinc-800">{cart.ipad_count} 台</td>
-              <td className="px-3 py-2 text-zinc-700">
+            <tr key={cart.id} className="align-top hover:bg-white/50">
+              <td className="whitespace-nowrap font-mono text-sm font-semibold text-stone-950">{cart.cart_code}</td>
+              <td className="font-medium text-stone-950">{cart.name}</td>
+              <td className="whitespace-nowrap text-right text-stone-800">{cart.ipad_count} 台</td>
+              <td className="text-stone-700">
                 {cart.scanner ? (
                   <span>
-                    <span className="font-medium text-zinc-900">{cart.scanner.scanner_code}</span>
-                    <span className="text-zinc-500"> / {cart.scanner.name}</span>
+                    <span className="font-medium text-stone-900">{cart.scanner.scanner_code}</span>
+                    <span className="text-stone-500"> / {cart.scanner.name}</span>
                   </span>
                 ) : (
-                  <span className="text-zinc-500">未註冊</span>
+                  <span className="text-stone-500">未註冊</span>
                 )}
               </td>
-              <td className="whitespace-nowrap px-3 py-2 text-zinc-700">{formatDateTime(cart.scanner?.last_seen_at)}</td>
-              <td className="whitespace-nowrap px-3 py-2">
-                <span className={getScannerStatusClass(cart.scanner?.is_active ?? false)}>
+              <td className="whitespace-nowrap text-stone-700">{formatDateTime(cart.scanner?.last_seen_at)}</td>
+              <td className="whitespace-nowrap">
+                <StatusBadge tone={cart.scanner?.is_active ? "normal" : "muted"}>
                   {cart.scanner ? (cart.scanner.is_active ? "啟用" : "停用") : "未設定"}
-                </span>
+                </StatusBadge>
               </td>
             </tr>
           ))}
         </tbody>
       </table>
-    </div>
+    </DataTableShell>
   );
 }
 
@@ -63,11 +68,4 @@ function formatDateTime(value: string | null | undefined): string {
     timeStyle: "short",
     hour12: false
   }).format(new Date(value));
-}
-
-function getScannerStatusClass(isActive: boolean): string {
-  return [
-    "inline-flex rounded px-2 py-1 text-xs font-semibold",
-    isActive ? "bg-emerald-50 text-emerald-700" : "bg-zinc-100 text-zinc-600"
-  ].join(" ");
 }

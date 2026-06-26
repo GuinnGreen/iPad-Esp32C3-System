@@ -12,6 +12,16 @@ function adminRequest(secret?: string): NextRequest {
   return new NextRequest(new Request("http://localhost/api/admin/import-assets", { headers }));
 }
 
+function cookieAdminRequest(secret: string): NextRequest {
+  return new NextRequest(
+    new Request("http://localhost/api/admin/dashboard-summary", {
+      headers: {
+        cookie: `ipad_inventory_admin=${encodeURIComponent(secret)}`
+      }
+    })
+  );
+}
+
 describe("assertAdminRequest", () => {
   const originalSecret = process.env.ADMIN_SHARED_SECRET;
 
@@ -28,6 +38,12 @@ describe("assertAdminRequest", () => {
     process.env.ADMIN_SHARED_SECRET = "shared-admin-secret";
 
     expect(() => assertAdminRequest(adminRequest("shared-admin-secret"))).not.toThrow();
+  });
+
+  it("accepts the page login cookie for browser-driven admin API calls", () => {
+    process.env.ADMIN_SHARED_SECRET = "shared-admin-secret";
+
+    expect(() => assertAdminRequest(cookieAdminRequest("shared-admin-secret"))).not.toThrow();
   });
 
   it("rejects a wrong admin secret without leaking timingSafeEqual length errors", () => {
