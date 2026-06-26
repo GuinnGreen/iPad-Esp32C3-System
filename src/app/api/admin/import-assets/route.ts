@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { assertAdminRequest } from "@/lib/adminAuth";
+import { adminRouteErrorResponse } from "@/lib/adminRoute";
 import { parseAssetCsv } from "@/lib/assetImport";
 import { persistImportPreview, type ImportPersistenceSupabase } from "@/lib/importPersistence";
 import { createServiceSupabaseClient } from "@/lib/supabase";
@@ -15,7 +16,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: error.message }, { status: 401 });
     }
 
-    throw error;
+    return adminRouteErrorResponse(error, "Import failed");
   }
 
   try {
@@ -66,12 +67,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       warnings: preview.warnings
     });
   } catch (error) {
-    if (error instanceof Error) {
-      const status = isServerImportError(error) ? 500 : 400;
-      return NextResponse.json({ error: error.message }, { status });
+    if (error instanceof Error && !isServerImportError(error)) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ error: "Import failed" }, { status: 500 });
+    return adminRouteErrorResponse(error, "Import failed");
   }
 }
 

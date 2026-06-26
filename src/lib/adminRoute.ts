@@ -39,6 +39,7 @@ function isServerError(error: Error): boolean {
     error.message === "NEXT_PUBLIC_SUPABASE_URL is required" ||
     error.message === "SUPABASE_SERVICE_ROLE_KEY is required" ||
     error.message === "SCANNER_TOKEN_PEPPER is required" ||
-    error.message.startsWith("Supabase ")
+    error.message.startsWith("Supabase ") ||
+    error.message.startsWith("Missing persisted cart")
   );
 }

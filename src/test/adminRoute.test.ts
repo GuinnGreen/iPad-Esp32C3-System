@@ -78,4 +78,18 @@ describe("adminRouteErrorResponse", () => {
     expect(body.error).not.toContain("relation scanners");
     expect(consoleError).toHaveBeenCalledWith("Admin route error", expect.any(Error));
   });
+
+  it("maps import persistence internals to 500 with the fallback message", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const response = adminRouteErrorResponse(
+      new Error("Missing persisted cart for CART-01"),
+      "Import failed"
+    );
+
+    const body = await responseBody(response);
+    expect(response.status).toBe(500);
+    expect(body).toEqual({ error: "Import failed" });
+    expect(body.error).not.toContain("Missing persisted cart");
+    expect(body.error).not.toContain("CART-01");
+  });
 });
