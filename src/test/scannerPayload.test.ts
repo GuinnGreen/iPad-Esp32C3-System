@@ -17,6 +17,36 @@ describe("scanner payload validation", () => {
     });
   });
 
+  it("rejects heartbeat timestamp without an offset", () => {
+    expect(() =>
+      parseHeartbeatPayload({
+        scanner_id: "scanner-cart-01",
+        firmware_version: "0.1.0",
+        timestamp: "2026-06-26T12:00:00"
+      })
+    ).toThrow("Invalid scanner heartbeat payload");
+  });
+
+  it("rejects heartbeat scanner ids shorter than 3 characters", () => {
+    expect(() =>
+      parseHeartbeatPayload({
+        scanner_id: "sc",
+        firmware_version: "0.1.0",
+        timestamp: "2026-06-26T12:00:00+08:00"
+      })
+    ).toThrow("Invalid scanner heartbeat payload");
+  });
+
+  it("rejects heartbeat with an empty firmware version", () => {
+    expect(() =>
+      parseHeartbeatPayload({
+        scanner_id: "scanner-cart-01",
+        firmware_version: "",
+        timestamp: "2026-06-26T12:00:00+08:00"
+      })
+    ).toThrow("Invalid scanner heartbeat payload");
+  });
+
   it("accepts valid observations and normalizes BLE identifiers", () => {
     const result = parseObservationPayload({
       scanner_id: "scanner-cart-01",
@@ -43,6 +73,20 @@ describe("scanner payload validation", () => {
     });
   });
 
+  it("rejects observation payloads with more than 300 observations", () => {
+    expect(() =>
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: Array.from({ length: 301 }, (_, index) => ({
+          ble_name: `YZES_IPAD9_${index.toString().padStart(3, "0")}`,
+          ble_address: null,
+          rssi: -61
+        }))
+      })
+    ).toThrow("Invalid scanner observation payload");
+  });
+
   it("rejects impossible RSSI values", () => {
     expect(() =>
       parseObservationPayload({
@@ -53,12 +97,60 @@ describe("scanner payload validation", () => {
     ).toThrow("Invalid scanner observation payload");
   });
 
+  it("accepts RSSI at the lower bound", () => {
+    expect(
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: [{ ble_name: "YZES_IPAD9_001", ble_address: null, rssi: -127 }]
+      })
+    ).toEqual({
+      scannerId: "scanner-cart-01",
+      timestamp: "2026-06-26T12:00:00+08:00",
+      observations: [{ bleName: "YZES_IPAD9_001", bleAddress: null, rssi: -127 }]
+    });
+  });
+
+  it("rejects non-integer RSSI values", () => {
+    expect(() =>
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: [{ ble_name: "YZES_IPAD9_001", ble_address: null, rssi: -61.5 }]
+      })
+    ).toThrow("Invalid scanner observation payload");
+  });
+
+  it("normalizes blank BLE names to null when the address remains usable", () => {
+    expect(
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: [{ ble_name: " ", ble_address: " 60:95:bd:2b:bb:2a ", rssi: -61 }]
+      })
+    ).toEqual({
+      scannerId: "scanner-cart-01",
+      timestamp: "2026-06-26T12:00:00+08:00",
+      observations: [{ bleName: null, bleAddress: "60:95:BD:2B:BB:2A", rssi: -61 }]
+    });
+  });
+
   it("rejects observation rows without a usable BLE identifier", () => {
     expect(() =>
       parseObservationPayload({
         scanner_id: "scanner-cart-01",
         timestamp: "2026-06-26T12:00:00+08:00",
         observations: [{ ble_name: " ", ble_address: null, rssi: -55 }]
+      })
+    ).toThrow("Invalid scanner observation payload");
+  });
+
+  it("rejects observation timestamp without an offset", () => {
+    expect(() =>
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00",
+        observations: [{ ble_name: "YZES_IPAD9_001", ble_address: null, rssi: -55 }]
       })
     ).toThrow("Invalid scanner observation payload");
   });
