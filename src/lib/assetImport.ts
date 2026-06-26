@@ -92,7 +92,13 @@ export function parseAssetCsv(csvText: string): ImportPreview {
     addDuplicateError(errors, seenSerials, serialNumber, "Serial Number");
     addDuplicateError(errors, seenUdids, udid, "UDID");
 
-    const usernameInfo = parseUsername(username);
+    const usernameInfo = parseUsername(username, displayName, errors);
+    const sourceLastInventoryUpdate = normalizeLastInventoryUpdate(
+      clean(row["Last Inventory Update"]),
+      displayName,
+      errors
+    );
+
     if (usernameInfo.cartCode !== null && usernameInfo.sortOrder !== null) {
       cartMap.set(usernameInfo.cartCode, {
         cartCode: usernameInfo.cartCode,
@@ -114,7 +120,7 @@ export function parseAssetCsv(csvText: string): ImportPreview {
       bluetoothMac: clean(row["Bluetooth MAC Address"]),
       osVersion: clean(row["OS Version"]),
       bleCapability: clean(row["Bluetooth Low Energy Capability"]),
-      sourceLastInventoryUpdate: normalizeTaiwanTimestamp(clean(row["Last Inventory Update"]))
+      sourceLastInventoryUpdate
     });
   }
 
@@ -132,10 +138,20 @@ export function parseAssetCsv(csvText: string): ImportPreview {
   return { carts, ipads, errors, warnings };
 }
 
-function parseUsername(username: string): UsernameParseResult {
+function parseUsername(
+  username: string,
+  displayName: string,
+  errors: string[]
+): UsernameParseResult {
   const studentMatch = username.match(/^(\d{2})_學生(\d{2})$/);
   if (studentMatch) {
-    const cartNumber = Number(studentMatch[1]);
+    const cartNumberText = studentMatch[1];
+    const cartNumber = Number(cartNumberText);
+    if (!isValidRequiredCartNumber(cartNumber)) {
+      errors.push(`Invalid cart number for ${displayName}: ${cartNumberText}`);
+      return toSpecialUsername(username);
+    }
+
     return {
       role: "student",
       cartCode: formatCartCode(cartNumber),
@@ -146,7 +162,13 @@ function parseUsername(username: string): UsernameParseResult {
 
   const teacherMatch = username.match(/^教師_(\d{2})$/);
   if (teacherMatch) {
-    const cartNumber = Number(teacherMatch[1]);
+    const cartNumberText = teacherMatch[1];
+    const cartNumber = Number(cartNumberText);
+    if (!isValidRequiredCartNumber(cartNumber)) {
+      errors.push(`Invalid cart number for ${displayName}: ${cartNumberText}`);
+      return toSpecialUsername(username);
+    }
+
     return {
       role: "teacher",
       cartCode: formatCartCode(cartNumber),
@@ -155,6 +177,10 @@ function parseUsername(username: string): UsernameParseResult {
     };
   }
 
+  return toSpecialUsername(username);
+}
+
+function toSpecialUsername(username: string): UsernameParseResult {
   return {
     role: "special",
     cartCode: null,
@@ -182,13 +208,58 @@ function addDuplicateError(
   seen.add(value);
 }
 
-function normalizeTaiwanTimestamp(value: string): string {
+function normalizeLastInventoryUpdate(value: string, displayName: string, errors: string[]): string {
   const timestampMatch = value.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/);
-  if (!timestampMatch) {
+  if (timestampMatch) {
+    const normalizedTimestamp = `${timestampMatch[1]}T${timestampMatch[2]}+08:00`;
+    if (isValidDateTimeParts(timestampMatch[1], timestampMatch[2])) {
+      return normalizedTimestamp;
+    }
+
+    errors.push(`Invalid Last Inventory Update for ${displayName}: ${value}`);
+    return "";
+  }
+
+  if (isValidIsoOffsetTimestamp(value)) {
     return value;
   }
 
-  return `${timestampMatch[1]}T${timestampMatch[2]}+08:00`;
+  errors.push(`Invalid Last Inventory Update for ${displayName}: ${value}`);
+  return "";
+}
+
+function isValidIsoOffsetTimestamp(value: string): boolean {
+  const isoMatch = value.match(
+    /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/
+  );
+  if (!isoMatch) {
+    return false;
+  }
+
+  return isValidDateTimeParts(isoMatch[1], isoMatch[2]) && !Number.isNaN(Date.parse(value));
+}
+
+function isValidDateTimeParts(datePart: string, timePart: string): boolean {
+  const [year, month, day] = datePart.split("-").map(Number);
+  const [hour, minute, second] = timePart.split(":").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+  return (
+    month >= 1 &&
+    month <= 12 &&
+    day >= 1 &&
+    day <= daysInMonth &&
+    hour >= 0 &&
+    hour <= 23 &&
+    minute >= 0 &&
+    minute <= 59 &&
+    second >= 0 &&
+    second <= 59
+  );
+}
+
+function isValidRequiredCartNumber(cartNumber: number): boolean {
+  return cartNumber >= 1 && cartNumber <= REQUIRED_CART_COUNT;
 }
 
 function formatCartCode(cartNumber: number): string {

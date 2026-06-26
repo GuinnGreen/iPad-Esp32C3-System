@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 import { describe, expect, it } from "vitest";
 
@@ -85,7 +85,51 @@ YZES_IPAD9_001,01_學生02,60:95:BD:AA:AA:05,163.26.45.250,,STUDENT01,26.5,Capab
     expect(result.warnings).toContain("Missing teacher iPad for CART-02");
   });
 
-  it("parses the real 502-device CSV into 17 carts without duplicate errors", () => {
+  it("rejects invalid Last Inventory Update values without preserving malformed timestamps", () => {
+    const invalidTimestampCsv = csv.replace(
+      "2026-06-24 01:06:44",
+      "2026-02-31 01:06:44"
+    );
+
+    const result = parseAssetCsv(invalidTimestampCsv);
+
+    expect(result.errors).toContain(
+      "Invalid Last Inventory Update for YZES_IPAD9_001: 2026-02-31 01:06:44"
+    );
+    expect(result.ipads[0].sourceLastInventoryUpdate).toBe("");
+  });
+
+  it("rejects out-of-MVP cart numbers without creating required carts", () => {
+    const invalidCartCsv = `Display Name,Username,Wi-Fi MAC Address,IP Address,Asset Tag,Serial Number,OS Version,Bluetooth Low Energy Capability,Last Inventory Update,UDID,Device ID,Bluetooth MAC Address
+YZES_IPAD9_000,00_學生01,60:95:BD:AA:AA:00,163.26.45.250,,STUDENT00,26.5,Capable,2026-06-24 00:06:44,student-udid-00, ,60:95:BD:BB:BB:00
+YZES_IPAD9_018,18_學生01,60:95:BD:AA:AA:18,163.26.45.250,,STUDENT18,26.5,Capable,2026-06-24 18:06:44,student-udid-18, ,60:95:BD:BB:BB:18
+YZES_IPAD9_T00,教師_00,60:95:BD:AA:AA:T0,163.26.45.250,,TEACHER00,26.5,Capable,2026-06-24 20:06:44,teacher-udid-00, ,60:95:BD:BB:BB:T0
+YZES_IPAD9_T18,教師_18,60:95:BD:AA:AA:T8,163.26.45.250,,TEACHER18,26.5,Capable,2026-06-24 21:06:44,teacher-udid-18, ,60:95:BD:BB:BB:T8`;
+
+    const result = parseAssetCsv(invalidCartCsv);
+
+    expect(result.errors).toEqual(
+      expect.arrayContaining([
+        "Invalid cart number for YZES_IPAD9_000: 00",
+        "Invalid cart number for YZES_IPAD9_018: 18",
+        "Invalid cart number for YZES_IPAD9_T00: 00",
+        "Invalid cart number for YZES_IPAD9_T18: 18"
+      ])
+    );
+    expect(result.carts).toEqual([]);
+    expect(result.ipads).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ username: "00_學生01", role: "special", cartCode: null }),
+        expect.objectContaining({ username: "18_學生01", role: "special", cartCode: null }),
+        expect.objectContaining({ username: "教師_00", role: "special", cartCode: null }),
+        expect.objectContaining({ username: "教師_18", role: "special", cartCode: null })
+      ])
+    );
+  });
+
+  it.runIf(existsSync("/Users/guin/Downloads/502 Mobile Devices in 2024_502_iPad_all.csv"))(
+    "parses the real 502-device CSV into 17 carts without duplicate errors",
+    () => {
     const realCsv = readFileSync(
       "/Users/guin/Downloads/502 Mobile Devices in 2024_502_iPad_all.csv",
       "utf8"
@@ -125,5 +169,6 @@ YZES_IPAD9_001,01_學生02,60:95:BD:AA:AA:05,163.26.45.250,,STUDENT01,26.5,Capab
         cartCode: null
       })
     );
-  });
+    }
+  );
 });
