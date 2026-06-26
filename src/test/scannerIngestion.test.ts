@@ -157,7 +157,7 @@ describe("scanner ingestion", () => {
     });
   });
 
-  it("deduplicates display names, inserts matched and unknown observations, and updates last seen", async () => {
+  it("deduplicates display names, updates last seen, and inserts matched and unknown observations", async () => {
     const supabase = await registeredSupabase();
     supabase.ipads = [{ id: "ipad-1", display_name: "YZES_IPAD9_001" }];
 
@@ -189,7 +189,12 @@ describe("scanner ingestion", () => {
           ble_name: "YZES_IPAD9_001",
           ble_address: "AA:BB:CC:DD:EE:01",
           rssi: -61,
-          raw_payload: { ble_name: "YZES_IPAD9_001", ble_address: "AA:BB:CC:DD:EE:01", rssi: -61 },
+          raw_payload: {
+            normalized: true,
+            ble_name: "YZES_IPAD9_001",
+            ble_address: "AA:BB:CC:DD:EE:01",
+            rssi: -61
+          },
           matched_ipad_id: "ipad-1",
           match_method: "display_name",
           confidence: 0.9
@@ -208,6 +213,18 @@ describe("scanner ingestion", () => {
         })
       ]
     });
+    const updateCallIndex = supabase.calls.findIndex(
+      (call) =>
+        call.table === "scanners" &&
+        call.action === "update" &&
+        JSON.stringify(call.payload) === JSON.stringify({ last_seen_at: "2026-06-26T12:00:00+08:00" })
+    );
+    const insertCallIndex = supabase.calls.findIndex(
+      (call) => call.table === "ble_observations" && call.action === "insert"
+    );
+    expect(updateCallIndex).toBeGreaterThan(-1);
+    expect(insertCallIndex).toBeGreaterThan(-1);
+    expect(updateCallIndex).toBeLessThan(insertCallIndex);
   });
 
   it("turns inactive scanners into the registered-scanner 404 error", async () => {
@@ -255,5 +272,20 @@ describe("scanner ingestion", () => {
         timestamp: "2026-06-26T12:00:00+08:00"
       })
     ).rejects.toThrow("Supabase update scanner failed: update denied");
+  });
+
+  it("does not insert observations when scanner last seen update fails", async () => {
+    const supabase = await registeredSupabase();
+    supabase.scannerUpdateError = { message: "update denied" };
+
+    await expect(
+      handleScannerObservations(asScannerSupabase(supabase), `Bearer ${token}`, pepper, {
+        scannerId: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: [{ bleName: "UNKNOWN_IPAD", bleAddress: null, rssi: -80 }]
+      })
+    ).rejects.toThrow("Supabase update scanner failed: update denied");
+
+    expect(supabase.calls.some((call) => call.table === "ble_observations" && call.action === "insert")).toBe(false);
   });
 });

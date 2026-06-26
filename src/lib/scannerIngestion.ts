@@ -66,6 +66,7 @@ type BleObservationRow = {
   ble_address: string | null;
   rssi: number;
   raw_payload: {
+    normalized: true;
     ble_name: string | null;
     ble_address: string | null;
     rssi: number;
@@ -113,6 +114,12 @@ export async function handleScannerObservations(
 ): Promise<{ ok: true; inserted: number }> {
   const scanner = await loadAuthorizedScanner(supabase, authorizationHeader, scannerTokenPepper, payload.scannerId);
 
+  const updateResult = await supabase
+    .from("scanners")
+    .update({ last_seen_at: payload.timestamp })
+    .eq("id", scanner.id);
+  throwIfSupabaseError("update scanner", updateResult.error);
+
   const ipadByDisplayName = await loadIpadsByDisplayName(supabase, payload.observations.map((observation) => observation.bleName));
   const rows = payload.observations.map((observation): BleObservationRow => {
     const matchedIpad = observation.bleName === null ? undefined : ipadByDisplayName.get(observation.bleName);
@@ -124,6 +131,7 @@ export async function handleScannerObservations(
       ble_address: observation.bleAddress,
       rssi: observation.rssi,
       raw_payload: {
+        normalized: true,
         ble_name: observation.bleName,
         ble_address: observation.bleAddress,
         rssi: observation.rssi
@@ -138,12 +146,6 @@ export async function handleScannerObservations(
     const insertResult = await supabase.from("ble_observations").insert(rows);
     throwIfSupabaseError("insert ble_observations", insertResult.error);
   }
-
-  const updateResult = await supabase
-    .from("scanners")
-    .update({ last_seen_at: payload.timestamp })
-    .eq("id", scanner.id);
-  throwIfSupabaseError("update scanner", updateResult.error);
 
   return { ok: true, inserted: rows.length };
 }
