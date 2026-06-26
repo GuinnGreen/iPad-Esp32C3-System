@@ -1,10 +1,13 @@
 import { z } from "zod";
 
 const timestampSchema = z.string().datetime({ offset: true });
+const scannerIdSchema = z.string().trim().min(3);
+const firmwareVersionSchema = z.string().trim().min(1);
+const bleAddressPattern = /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/i;
 
 const heartbeatSchema = z.object({
-  scanner_id: z.string().min(3),
-  firmware_version: z.string().min(1),
+  scanner_id: scannerIdSchema,
+  firmware_version: firmwareVersionSchema,
   timestamp: timestampSchema
 });
 
@@ -20,16 +23,40 @@ const bleIdentifierSchema = z
     return trimmedValue.length > 0 ? trimmedValue : null;
   });
 
+const bleAddressSchema = z
+  .union([z.string(), z.null()])
+  .optional()
+  .transform((value, context) => {
+    if (typeof value !== "string") {
+      return null;
+    }
+
+    const trimmedValue = value.trim();
+    if (trimmedValue.length === 0) {
+      return null;
+    }
+
+    if (!bleAddressPattern.test(trimmedValue)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Invalid BLE address"
+      });
+      return z.NEVER;
+    }
+
+    return trimmedValue.toUpperCase();
+  });
+
 const observationSchema = z
   .object({
     ble_name: bleIdentifierSchema,
-    ble_address: bleIdentifierSchema.transform((value) => value?.toUpperCase() ?? null),
+    ble_address: bleAddressSchema,
     rssi: z.number().int().min(-127).max(-1)
   })
   .refine((observation) => observation.ble_name !== null || observation.ble_address !== null);
 
 const observationPayloadSchema = z.object({
-  scanner_id: z.string().min(3),
+  scanner_id: scannerIdSchema,
   timestamp: timestampSchema,
   observations: z.array(observationSchema).max(300)
 });

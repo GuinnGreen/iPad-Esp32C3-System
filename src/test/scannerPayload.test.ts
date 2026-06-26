@@ -37,6 +37,16 @@ describe("scanner payload validation", () => {
     ).toThrow("Invalid scanner heartbeat payload");
   });
 
+  it("rejects heartbeat scanner ids that are only whitespace", () => {
+    expect(() =>
+      parseHeartbeatPayload({
+        scanner_id: "   ",
+        firmware_version: "0.1.0",
+        timestamp: "2026-06-26T12:00:00+08:00"
+      })
+    ).toThrow("Invalid scanner heartbeat payload");
+  });
+
   it("rejects heartbeat with an empty firmware version", () => {
     expect(() =>
       parseHeartbeatPayload({
@@ -45,6 +55,30 @@ describe("scanner payload validation", () => {
         timestamp: "2026-06-26T12:00:00+08:00"
       })
     ).toThrow("Invalid scanner heartbeat payload");
+  });
+
+  it("rejects heartbeat firmware versions that are only whitespace", () => {
+    expect(() =>
+      parseHeartbeatPayload({
+        scanner_id: "scanner-cart-01",
+        firmware_version: "   ",
+        timestamp: "2026-06-26T12:00:00+08:00"
+      })
+    ).toThrow("Invalid scanner heartbeat payload");
+  });
+
+  it("trims valid heartbeat scanner ids and firmware versions", () => {
+    expect(
+      parseHeartbeatPayload({
+        scanner_id: " scanner-cart-01 ",
+        firmware_version: " 0.1.0 ",
+        timestamp: "2026-06-26T12:00:00+08:00"
+      })
+    ).toEqual({
+      scannerId: "scanner-cart-01",
+      firmwareVersion: "0.1.0",
+      timestamp: "2026-06-26T12:00:00+08:00"
+    });
   });
 
   it("accepts valid observations and normalizes BLE identifiers", () => {
@@ -73,6 +107,30 @@ describe("scanner payload validation", () => {
     });
   });
 
+  it("rejects observation payload scanner ids that are only whitespace", () => {
+    expect(() =>
+      parseObservationPayload({
+        scanner_id: "   ",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: []
+      })
+    ).toThrow("Invalid scanner observation payload");
+  });
+
+  it("trims valid observation payload scanner ids", () => {
+    expect(
+      parseObservationPayload({
+        scanner_id: " scanner-cart-01 ",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: []
+      })
+    ).toEqual({
+      scannerId: "scanner-cart-01",
+      timestamp: "2026-06-26T12:00:00+08:00",
+      observations: []
+    });
+  });
+
   it("rejects observation payloads with more than 300 observations", () => {
     expect(() =>
       parseObservationPayload({
@@ -95,6 +153,46 @@ describe("scanner payload validation", () => {
         observations: [{ ble_name: "bad", ble_address: "aa", rssi: 1 }]
       })
     ).toThrow("Invalid scanner observation payload");
+  });
+
+  it("rejects invalid BLE address syntax", () => {
+    for (const bleAddress of ["aa", "not-an-address", "60:95:BD:2B:BB"]) {
+      expect(() =>
+        parseObservationPayload({
+          scanner_id: "scanner-cart-01",
+          timestamp: "2026-06-26T12:00:00+08:00",
+          observations: [{ ble_name: "YZES_IPAD9_001", ble_address: bleAddress, rssi: -61 }]
+        })
+      ).toThrow("Invalid scanner observation payload");
+    }
+  });
+
+  it("normalizes valid lower-case BLE addresses to uppercase", () => {
+    expect(
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: [{ ble_name: "YZES_IPAD9_001", ble_address: "aa:bb:cc:dd:ee:ff", rssi: -61 }]
+      })
+    ).toEqual({
+      scannerId: "scanner-cart-01",
+      timestamp: "2026-06-26T12:00:00+08:00",
+      observations: [{ bleName: "YZES_IPAD9_001", bleAddress: "AA:BB:CC:DD:EE:FF", rssi: -61 }]
+    });
+  });
+
+  it("normalizes blank BLE addresses to null when the name remains usable", () => {
+    expect(
+      parseObservationPayload({
+        scanner_id: "scanner-cart-01",
+        timestamp: "2026-06-26T12:00:00+08:00",
+        observations: [{ ble_name: "YZES_IPAD9_001", ble_address: " ", rssi: -61 }]
+      })
+    ).toEqual({
+      scannerId: "scanner-cart-01",
+      timestamp: "2026-06-26T12:00:00+08:00",
+      observations: [{ bleName: "YZES_IPAD9_001", bleAddress: null, rssi: -61 }]
+    });
   });
 
   it("accepts RSSI at the lower bound", () => {
