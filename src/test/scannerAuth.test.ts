@@ -40,6 +40,23 @@ describe("scanner token authentication", () => {
     await expect(createScannerTokenHash("Bearer   ", pepper)).rejects.toThrow("Scanner token cannot be empty");
   });
 
+  it("rejects creating hashes with blank scanner token pepper", async () => {
+    await expect(createScannerTokenHash(token, "   ")).rejects.toThrow("Scanner token pepper is required");
+  });
+
+  it("fails closed when verifying with blank scanner token pepper", async () => {
+    const hash = await createScannerTokenHash(token, pepper);
+
+    await expect(verifyScannerToken(token, hash, "   ")).resolves.toBe(false);
+  });
+
+  it("ignores whitespace around scanner token pepper", async () => {
+    const hash = await createScannerTokenHash(token, `  ${pepper}  `);
+
+    await expect(verifyScannerToken(token, hash, pepper)).resolves.toBe(true);
+    await expect(verifyScannerToken(token, hash, `\n${pepper}\t`)).resolves.toBe(true);
+  });
+
   it("returns false for malformed expected hashes", async () => {
     await expect(verifyScannerToken(token, "not-a-hex-hash", pepper)).resolves.toBe(false);
   });
