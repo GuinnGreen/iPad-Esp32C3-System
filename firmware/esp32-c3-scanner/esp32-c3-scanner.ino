@@ -83,10 +83,12 @@ void scanBleAdvertisements() {
   scanner->setInterval(100);
   scanner->setWindow(80);
 
-  NimBLEScanResults results = scanner->start(kScanDurationSeconds, false);
+  NimBLEScanResults results = scanner->getResults(kScanDurationSeconds, false);
   for (int i = 0; i < results.getCount(); i++) {
-    NimBLEAdvertisedDevice device = results.getDevice(i);
-    queueObservation(device);
+    const NimBLEAdvertisedDevice *device = results.getDevice(i);
+    if (device != nullptr) {
+      queueObservation(*device);
+    }
   }
 
   scanner->clearResults();
