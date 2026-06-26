@@ -34,6 +34,7 @@ export type CartStatusResult = {
     suspectedMissing: string[];
     likelyPresent: string[];
     unexpectedBleNames: string[];
+    misplacedIpads: string[];
   };
 };
 
@@ -46,12 +47,13 @@ export function calculateCartStatus(input: CartStatusInput): CartStatusResult {
   const presentWindowMs = input.presentWindowMs ?? defaultPresentWindowMs;
   const nowTime = input.now.getTime();
 
-  const scannerOnline =
-    input.scannerLastSeenAt !== null && nowTime - input.scannerLastSeenAt.getTime() <= scannerOnlineThresholdMs;
+  const scannerAgeMs = input.scannerLastSeenAt === null ? null : nowTime - input.scannerLastSeenAt.getTime();
+  const scannerOnline = scannerAgeMs !== null && scannerAgeMs >= 0 && scannerAgeMs <= scannerOnlineThresholdMs;
 
-  const recentObservations = input.observations.filter(
-    (observation) => nowTime - observation.observedAt.getTime() <= presentWindowMs
-  );
+  const recentObservations = input.observations.filter((observation) => {
+    const ageMs = nowTime - observation.observedAt.getTime();
+    return ageMs >= 0 && ageMs <= presentWindowMs;
+  });
   const expectedIpadIds = new Set(input.expectedIpads.map((ipad) => ipad.id));
   const presentIpadIds = new Set(
     recentObservations
@@ -77,22 +79,37 @@ export function calculateCartStatus(input: CartStatusInput): CartStatusResult {
         .map((observation) => observation.bleName ?? "unknown")
     )
   );
+  const misplacedIpads = Array.from(
+    new Set(
+      recentObservations
+        .filter(
+          (observation) =>
+            observation.matchedIpadId !== null && expectedIpadIds.has(observation.matchedIpadId) === false
+        )
+        .map((observation) => observation.bleName ?? (observation.matchedIpadId as string))
+    )
+  );
 
   const status =
-    scannerOnline === false ? "offline" : suspectedMissing.length === 0 && unexpectedBleNames.length === 0 ? "normal" : "warning";
+    scannerOnline === false
+      ? "offline"
+      : suspectedMissing.length === 0 && unexpectedBleNames.length === 0 && misplacedIpads.length === 0
+        ? "normal"
+        : "warning";
 
   return {
     cartCode: input.cartCode,
     expectedCount: input.expectedIpads.length,
     likelyPresentCount: likelyPresent.length,
     suspectedMissingCount: suspectedMissing.length,
-    unexpectedCount: unexpectedBleNames.length,
+    unexpectedCount: unexpectedBleNames.length + misplacedIpads.length,
     scannerOnline,
     status,
     details: {
       suspectedMissing,
       likelyPresent,
-      unexpectedBleNames
+      unexpectedBleNames,
+      misplacedIpads
     }
   };
 }

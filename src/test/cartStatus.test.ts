@@ -82,6 +82,16 @@ describe("calculateCartStatus", () => {
     expect(result.status).toBe("normal");
   });
 
+  it("marks scanners offline when last seen time is in the future", () => {
+    const result = calculateCartStatus({
+      ...baseInput,
+      scannerLastSeenAt: new Date("2026-06-26T12:00:01+08:00")
+    });
+
+    expect(result.scannerOnline).toBe(false);
+    expect(result.status).toBe("offline");
+  });
+
   it("counts duplicate observations for the same expected iPad once", () => {
     const result = calculateCartStatus({
       ...baseInput,
@@ -137,6 +147,35 @@ describe("calculateCartStatus", () => {
     expect(result.status).toBe("warning");
   });
 
+  it("ignores observations from the future", () => {
+    const result = calculateCartStatus({
+      ...baseInput,
+      expectedIpads: [{ id: "ipad-1", displayName: "YZES_IPAD9_001", role: "student" }],
+      observations: [
+        {
+          matchedIpadId: "ipad-1",
+          bleName: "YZES_IPAD9_001",
+          rssi: -60,
+          observedAt: new Date("2026-06-26T12:00:01+08:00"),
+          confidence: 0.9
+        },
+        {
+          matchedIpadId: null,
+          bleName: "UNKNOWN",
+          rssi: -60,
+          observedAt: new Date("2026-06-26T12:00:01+08:00"),
+          confidence: 0
+        }
+      ]
+    });
+
+    expect(result.likelyPresentCount).toBe(0);
+    expect(result.suspectedMissingCount).toBe(1);
+    expect(result.unexpectedCount).toBe(0);
+    expect(result.details.unexpectedBleNames).toEqual([]);
+    expect(result.status).toBe("warning");
+  });
+
   it("requires at least 0.5 confidence for present evidence", () => {
     const result = calculateCartStatus({
       ...baseInput,
@@ -156,7 +195,7 @@ describe("calculateCartStatus", () => {
     expect(result.suspectedMissingCount).toBe(1);
   });
 
-  it("does not count matched observations for devices outside this cart as likely present", () => {
+  it("reports matched observations for devices outside this cart as misplaced", () => {
     const result = calculateCartStatus({
       ...baseInput,
       expectedIpads: [{ id: "ipad-1", displayName: "YZES_IPAD9_001", role: "student" }],
@@ -173,7 +212,11 @@ describe("calculateCartStatus", () => {
 
     expect(result.likelyPresentCount).toBe(0);
     expect(result.suspectedMissingCount).toBe(1);
+    expect(result.unexpectedCount).toBe(1);
+    expect(result.status).toBe("warning");
     expect(result.details.likelyPresent).toEqual([]);
+    expect(result.details.misplacedIpads).toEqual(["YZES_IPAD9_099"]);
+    expect(result.details.unexpectedBleNames).toEqual([]);
   });
 
   it("counts unique recent unmatched BLE names and uses unknown for null names", () => {
