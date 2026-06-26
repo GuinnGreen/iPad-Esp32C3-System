@@ -4,22 +4,33 @@ import { AdminDataError } from "./adminData";
 
 export function adminRouteErrorResponse(error: unknown, fallbackMessage: string): NextResponse {
   if (error instanceof AdminDataError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
-  }
-
-  if (error instanceof Error) {
-    if (error.message === "Unauthorized admin request") {
-      return NextResponse.json({ error: error.message }, { status: 401 });
+    if (isClientErrorStatus(error.status)) {
+      return NextResponse.json({ error: error.message }, { status: error.status });
     }
 
-    if (isServerError(error)) {
-      return NextResponse.json({ error: error.message }, { status: 500 });
-    }
-
-    return NextResponse.json({ error: error.message }, { status: 400 });
+    logAdminRouteError(error);
+    return NextResponse.json({ error: fallbackMessage }, { status: 500 });
   }
 
+  if (error instanceof Error && error.message === "Unauthorized admin request") {
+    return NextResponse.json({ error: error.message }, { status: 401 });
+  }
+
+  if (error instanceof Error && isServerError(error)) {
+    logAdminRouteError(error);
+    return NextResponse.json({ error: fallbackMessage }, { status: 500 });
+  }
+
+  logAdminRouteError(error);
   return NextResponse.json({ error: fallbackMessage }, { status: 500 });
+}
+
+function isClientErrorStatus(status: number): boolean {
+  return status === 400 || status === 404 || status === 409;
+}
+
+function logAdminRouteError(error: unknown): void {
+  console.error("Admin route error", error);
 }
 
 function isServerError(error: Error): boolean {
