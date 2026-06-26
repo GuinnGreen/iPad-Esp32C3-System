@@ -168,4 +168,34 @@ describe("recalculateCartStatuses", () => {
       ]
     });
   });
+
+  it("accepts Supabase single-object scanner relations when recalculating", async () => {
+    const supabase = new FakeSupabase();
+    supabase.carts = [
+      {
+        ...supabase.carts[0],
+        scanners: {
+          id: "scanner-1",
+          scanner_code: "scanner-cart-01",
+          last_seen_at: "2026-06-26T12:00:30+08:00",
+          is_active: true
+        } as never
+      }
+    ];
+
+    await recalculateCartStatuses(asStatusSupabase(supabase), {
+      now: new Date("2026-06-26T12:01:00+08:00")
+    });
+
+    expect(supabase.calls).toContainEqual({
+      table: "cart_status_snapshots",
+      action: "insert",
+      payload: [
+        expect.objectContaining({
+          scanner_online: true,
+          status: "warning"
+        })
+      ]
+    });
+  });
 });

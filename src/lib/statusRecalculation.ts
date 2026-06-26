@@ -219,7 +219,8 @@ function asArray(value: unknown): Record<string, unknown>[] {
 }
 
 function firstOrNull(value: unknown): ScannerRow | null {
-  const first = asArray(value)[0];
+  const first =
+    Array.isArray(value) ? asArray(value)[0] : value !== null && typeof value === "object" ? (value as Record<string, unknown>) : null;
   if (!first) {
     return null;
   }

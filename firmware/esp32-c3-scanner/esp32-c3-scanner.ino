@@ -59,7 +59,11 @@ void connectWifi() {
   }
 
   Serial.printf("Connecting to Wi-Fi SSID %s\n", WIFI_SSID);
+  WiFi.disconnect(true, false);
+  WiFi.mode(WIFI_OFF);
+  delay(500);
   WiFi.mode(WIFI_STA);
+  delay(250);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
 
   const uint32_t startedAt = millis();
@@ -74,6 +78,9 @@ void connectWifi() {
     Serial.println(WiFi.localIP());
   } else {
     Serial.println("Wi-Fi connection timed out; retrying later.");
+    WiFi.disconnect(true, false);
+    WiFi.mode(WIFI_OFF);
+    delay(250);
   }
 }
 
@@ -132,17 +139,57 @@ void postObservations() {
   http.addHeader("Authorization", String("Bearer ") + SCANNER_TOKEN);
 
   String payload = buildObservationPayload(timestamp);
+  Serial.printf(
+    "POST diagnostics: wifi=%d rssi=%d queued=%u payload_bytes=%u free_heap=%u\n",
+    WiFi.status(),
+    WiFi.RSSI(),
+    observationCount,
+    payload.length(),
+    ESP.getFreeHeap()
+  );
   int statusCode = http.POST(payload);
   String response = http.getString();
   http.end();
 
   Serial.printf("POST %s -> %d\n", url.c_str(), statusCode);
+  if (statusCode < 0) {
+    Serial.printf("HTTP error: %s\n", httpErrorName(statusCode));
+  }
   if (response.length() > 0) {
     Serial.println(response);
   }
 
   if (statusCode >= 200 && statusCode < 300) {
     observationCount = 0;
+  }
+}
+
+const char *httpErrorName(int statusCode) {
+  switch (statusCode) {
+    case -1:
+      return "connection refused";
+    case -2:
+      return "send header failed";
+    case -3:
+      return "send payload failed";
+    case -4:
+      return "not connected";
+    case -5:
+      return "connection lost";
+    case -6:
+      return "no stream";
+    case -7:
+      return "no HTTP server";
+    case -8:
+      return "too little RAM";
+    case -9:
+      return "encoding failed";
+    case -10:
+      return "stream write failed";
+    case -11:
+      return "read timeout";
+    default:
+      return "unknown";
   }
 }
 
