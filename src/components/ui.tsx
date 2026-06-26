@@ -41,14 +41,14 @@ type MetricCardProps = {
 
 export function MetricCard({ label, value, detail, tone = "stone" }: MetricCardProps) {
   return (
-    <GlassPanel className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    <GlassPanel className="relative p-4">
+      <div className="flex min-h-20 items-center justify-center">
+        <div className="text-center">
           <p className="text-xs font-medium text-stone-500">{label}</p>
           <p className="mt-2 text-2xl font-semibold tracking-normal text-stone-950">{value}</p>
           {detail ? <p className="mt-1 text-xs text-stone-500">{detail}</p> : null}
         </div>
-        <span className={["mt-1 h-2.5 w-2.5 rounded-full", toneDotClass(tone)].join(" ")} />
+        <span className={["absolute right-4 top-4 h-2.5 w-2.5 rounded-full", toneDotClass(tone)].join(" ")} />
       </div>
     </GlassPanel>
   );
