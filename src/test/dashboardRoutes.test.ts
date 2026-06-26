@@ -94,14 +94,16 @@ describe("dashboard admin API routes", () => {
       cart: { id: "cart-1", cart_code: "CART-01", name: "第 1 車" },
       scanner: null,
       expectedIpads: [],
-      recentObservations: []
+      recentObservations: [],
+      ipadStatuses: []
     });
 
     const response = await getCartDetail(adminRequest("/api/admin/cart-detail?cart_code=CART-01"));
 
     await expect(responseBody(response)).resolves.toMatchObject({
       cart: { cart_code: "CART-01" },
-      recentObservations: []
+      recentObservations: [],
+      ipadStatuses: []
     });
     expect(response.status).toBe(200);
     expect(getDashboardCartDetail).toHaveBeenCalledWith(supabase, "CART-01");

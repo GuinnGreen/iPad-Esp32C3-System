@@ -91,7 +91,20 @@ class FakeSupabase {
       rssi: -61,
       match_method: "display_name",
       confidence: 0.9,
+      matched_ipad_id: "ipad-1",
       ipads: { display_name: "YZES_IPAD9_001", username: "01_學生01" }
+    },
+    {
+      id: "observation-unknown",
+      received_at: "2026-06-26T04:01:42.000Z",
+      observed_at: "2026-06-26T04:01:02.000Z",
+      ble_name: null,
+      ble_address: "AA:BB:CC:DD:EE:99",
+      rssi: -82,
+      match_method: "unknown",
+      confidence: 0,
+      matched_ipad_id: null,
+      ipads: null
     }
   ];
   error: SupabaseError | null = null;
@@ -240,7 +253,11 @@ describe("dashboard data", () => {
   it("loads a cart detail with expected iPads, scanner and recent observations", async () => {
     const supabase = new FakeSupabase();
 
-    await expect(getDashboardCartDetail(asDashboardSupabase(supabase), "CART-01")).resolves.toMatchObject({
+    await expect(
+      getDashboardCartDetail(asDashboardSupabase(supabase), "CART-01", {
+        now: new Date("2026-06-26T04:02:00.000Z")
+      })
+    ).resolves.toMatchObject({
       cart: { cart_code: "CART-01", name: "第 1 車" },
       scanner: { scanner_code: "scanner-cart-01" },
       expectedIpads: [
@@ -252,6 +269,33 @@ describe("dashboard data", () => {
           ble_name: "YZES_IPAD9_001",
           ble_address: "AA:BB:CC:DD:EE:01",
           matched_ipad: { display_name: "YZES_IPAD9_001", username: "01_學生01" }
+        },
+        {
+          ble_name: null,
+          ble_address: "AA:BB:CC:DD:EE:99",
+          matched_ipad: null
+        }
+      ],
+      ipadStatuses: [
+        {
+          display_name: "YZES_IPAD9_002",
+          username: "01_學生02",
+          status: "suspected_missing",
+          last_seen_at: null,
+          rssi: null,
+          confidence: null,
+          match_method: null,
+          evidence_ble_name: null
+        },
+        {
+          display_name: "YZES_IPAD9_001",
+          username: "01_學生01",
+          status: "suspected_present",
+          last_seen_at: "2026-06-26T04:01:00.000Z",
+          rssi: -61,
+          confidence: 0.9,
+          match_method: "display_name",
+          evidence_ble_name: "YZES_IPAD9_001"
         }
       ]
     });

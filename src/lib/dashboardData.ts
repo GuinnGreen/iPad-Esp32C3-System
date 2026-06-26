@@ -122,10 +122,23 @@ export type DashboardCartDetail = {
     rssi: number;
     match_method: string;
     confidence: number;
+    matched_ipad_id: string | null;
     matched_ipad: {
       display_name: string;
       username: string;
     } | null;
+  }>;
+  ipadStatuses: Array<{
+    id: string;
+    display_name: string;
+    username: string;
+    role: string;
+    status: "suspected_present" | "suspected_missing";
+    last_seen_at: string | null;
+    rssi: number | null;
+    confidence: number | null;
+    match_method: string | null;
+    evidence_ble_name: string | null;
   }>;
 };
 
@@ -134,11 +147,17 @@ type DashboardSummaryOptions = {
   scannerOnlineThresholdMs?: number;
 };
 
+type DashboardCartDetailOptions = {
+  now?: Date;
+};
+
 const maxCarts = 500;
 const maxIpads = 2000;
 const maxSnapshots = 2000;
 const maxObservations = 20;
 const defaultScannerOnlineThresholdMs = 2 * 60 * 1000;
+const defaultPresentWindowMs = 5 * 60 * 1000;
+const minimumPresentConfidence = 0.5;
 
 export async function getDashboardSummary(
   supabase: DashboardDataSupabase,
@@ -207,7 +226,8 @@ export async function getDashboardSummary(
 
 export async function getDashboardCartDetail(
   supabase: DashboardDataSupabase,
-  cartCode: string
+  cartCode: string,
+  options: DashboardCartDetailOptions = {}
 ): Promise<DashboardCartDetail> {
   const cartResult = await supabase
     .from("carts")
@@ -230,6 +250,12 @@ export async function getDashboardCartDetail(
 
   const scanner = firstOrNull(cartResult.data.scanners);
   const recentObservations = scanner ? await loadRecentObservations(supabase, scanner.id) : [];
+  const expectedIpads = asArray(cartResult.data.ipads).map((ipad) => ({
+    id: String(ipad.id),
+    display_name: String(ipad.display_name),
+    username: String(ipad.username),
+    role: String(ipad.role)
+  }));
 
   return {
     cart: {
@@ -238,13 +264,9 @@ export async function getDashboardCartDetail(
       name: String(cartResult.data.name)
     },
     scanner,
-    expectedIpads: asArray(cartResult.data.ipads).map((ipad) => ({
-      id: String(ipad.id),
-      display_name: String(ipad.display_name),
-      username: String(ipad.username),
-      role: String(ipad.role)
-    })),
-    recentObservations
+    expectedIpads,
+    recentObservations,
+    ipadStatuses: buildIpadStatuses(expectedIpads, recentObservations, options.now ?? new Date())
   };
 }
 
@@ -264,6 +286,7 @@ async function loadRecentObservations(
         "rssi",
         "match_method",
         "confidence",
+        "matched_ipad_id",
         "ipads(display_name, username)"
       ].join(", ")
     )
@@ -283,6 +306,7 @@ async function loadRecentObservations(
       rssi: Number(observation.rssi),
       match_method: String(observation.match_method),
       confidence: Number(observation.confidence),
+      matched_ipad_id: nullableString(observation.matched_ipad_id),
       matched_ipad: ipad
         ? {
             display_name: String(ipad.display_name),
@@ -291,6 +315,56 @@ async function loadRecentObservations(
         : null
     };
   });
+}
+
+function buildIpadStatuses(
+  expectedIpads: DashboardCartDetail["expectedIpads"],
+  recentObservations: DashboardCartDetail["recentObservations"],
+  now: Date
+): DashboardCartDetail["ipadStatuses"] {
+  const nowTime = now.getTime();
+  const latestEvidenceByIpadId = new Map<string, DashboardCartDetail["recentObservations"][number]>();
+
+  for (const observation of recentObservations) {
+    if (
+      observation.matched_ipad_id === null ||
+      observation.confidence < minimumPresentConfidence ||
+      observation.match_method === "unknown"
+    ) {
+      continue;
+    }
+
+    const observedAt = new Date(observation.observed_at);
+    const ageMs = nowTime - observedAt.getTime();
+    if (Number.isNaN(observedAt.getTime()) || ageMs < 0 || ageMs > defaultPresentWindowMs) {
+      continue;
+    }
+
+    const existing = latestEvidenceByIpadId.get(observation.matched_ipad_id);
+    if (!existing || new Date(existing.observed_at).getTime() < observedAt.getTime()) {
+      latestEvidenceByIpadId.set(observation.matched_ipad_id, observation);
+    }
+  }
+
+  return expectedIpads
+    .map((ipad) => {
+      const evidence = latestEvidenceByIpadId.get(ipad.id) ?? null;
+      return {
+        ...ipad,
+        status: evidence ? ("suspected_present" as const) : ("suspected_missing" as const),
+        last_seen_at: evidence?.observed_at ?? null,
+        rssi: evidence?.rssi ?? null,
+        confidence: evidence?.confidence ?? null,
+        match_method: evidence?.match_method ?? null,
+        evidence_ble_name: evidence?.ble_name ?? null
+      };
+    })
+    .sort((left, right) => {
+      if (left.status !== right.status) {
+        return left.status === "suspected_missing" ? -1 : 1;
+      }
+      return left.display_name.localeCompare(right.display_name, "zh-Hant");
+    });
 }
 
 function latestSnapshotsByCartId(snapshots: SnapshotRow[]): Map<string, SnapshotRow> {
