@@ -23,8 +23,8 @@ export function ImportForm() {
         </div>
       </form>
       <p className="max-w-3xl text-sm leading-6 text-zinc-600">
-        瀏覽器端不保存管理密鑰，因此這個 MVP 先提供本機 CSV 選取介面。正式匯入需改由伺服器端 action 或受保護後台呼叫既有管理 API，避免把
-        ADMIN_SHARED_SECRET 放進 client JS。
+        瀏覽器端不保存管理密鑰，因此這個 MVP 先提供本機 CSV 選取介面。正式匯入需改由伺服器端 action 或受保護後台呼叫既有管理 API，
+        避免把管理憑證放進 client JS。
       </p>
     </div>
   );
