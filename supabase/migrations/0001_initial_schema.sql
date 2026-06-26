@@ -35,7 +35,7 @@ create table ipads (
 create table scanners (
   id uuid primary key default gen_random_uuid(),
   scanner_code text not null unique,
-  cart_id uuid not null references carts(id),
+  cart_id uuid not null unique references carts(id),
   name text not null,
   token_hash text not null,
   firmware_version text,
@@ -72,6 +72,31 @@ create table cart_status_snapshots (
   status cart_status not null,
   details jsonb not null default '{}'::jsonb
 );
+
+create or replace function set_updated_at()
+returns trigger
+language plpgsql
+as $$
+begin
+  new.updated_at = now();
+  return new;
+end;
+$$;
+
+create trigger set_carts_updated_at
+before update on carts
+for each row
+execute function set_updated_at();
+
+create trigger set_ipads_updated_at
+before update on ipads
+for each row
+execute function set_updated_at();
+
+create trigger set_scanners_updated_at
+before update on scanners
+for each row
+execute function set_updated_at();
 
 create index idx_ipads_cart_id on ipads(cart_id);
 create index idx_scanners_cart_id on scanners(cart_id);

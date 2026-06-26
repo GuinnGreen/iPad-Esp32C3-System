@@ -1307,7 +1307,7 @@ export async function persistImportPreview(supabase: SupabaseClient, preview: Im
     source_last_inventory_update: ipad.sourceLastInventoryUpdate
   }));
 
-  const { error: ipadError } = await supabase.from("ipads").upsert(ipadRows, { onConflict: "display_name" });
+  const { error: ipadError } = await supabase.from("ipads").upsert(ipadRows, { onConflict: "serial_number" });
   if (ipadError) {
     throw new Error(`Failed to upsert ipads: ${ipadError.message}`);
   }
