@@ -316,9 +316,9 @@ function toDashboardCart(
 ): DashboardCartRow {
   const ipads = asArray(cart.ipads);
   const scanner = firstOrNull(cart.scanners);
-  const scannerOnline = snapshot
-    ? Boolean(snapshot.scanner_online)
-    : scanner !== null && isScannerRecentlySeen(scanner.last_seen_at, now, scannerOnlineThresholdMs);
+  const scannerOnline = scanner !== null && isScannerRecentlySeen(scanner.last_seen_at, now, scannerOnlineThresholdMs);
+  const snapshotStatus = snapshot ? asDashboardStatus(snapshot.status) : "unknown";
+  const status = scannerOnline === false ? "offline" : snapshotStatus === "offline" ? "warning" : snapshotStatus;
 
   return {
     id: String(cart.id),
@@ -332,7 +332,7 @@ function toDashboardCart(
     suspected_missing_count: snapshot ? Number(snapshot.suspected_missing_count) : ipads.length,
     unexpected_count: snapshot ? Number(snapshot.unexpected_count) : 0,
     scanner_online: scannerOnline,
-    status: snapshot ? asDashboardStatus(snapshot.status) : scannerOnline ? "unknown" : "offline",
+    status,
     calculated_at: snapshot ? String(snapshot.calculated_at) : null
   };
 }

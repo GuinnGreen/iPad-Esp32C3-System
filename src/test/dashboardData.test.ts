@@ -204,6 +204,39 @@ describe("dashboard data", () => {
     });
   });
 
+  it("uses scanner last_seen_at for live online state even when latest snapshot is offline", async () => {
+    const supabase = new FakeSupabase();
+    supabase.snapshots[0] = {
+      ...supabase.snapshots[0],
+      scanner_online: false,
+      status: "offline",
+      calculated_at: "2026-06-26T03:59:00.000Z"
+    };
+
+    await expect(
+      getDashboardSummary(asDashboardSupabase(supabase), {
+        now: new Date("2026-06-26T04:02:00.000Z")
+      })
+    ).resolves.toMatchObject({
+      metrics: {
+        scannerOnlineCount: 1,
+        scannerOfflineCount: 1
+      },
+      carts: [
+        {
+          cart_code: "CART-01",
+          scanner_online: true,
+          status: "warning"
+        },
+        {
+          cart_code: "CART-02",
+          scanner_online: false,
+          status: "offline"
+        }
+      ]
+    });
+  });
+
   it("loads a cart detail with expected iPads, scanner and recent observations", async () => {
     const supabase = new FakeSupabase();
 

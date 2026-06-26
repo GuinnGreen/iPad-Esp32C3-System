@@ -10,10 +10,12 @@
 // - Board: ESP32C3 Dev Module or your ESP32-C3 board profile
 // - Library: NimBLE-Arduino
 
-static const char *kFirmwareVersion = "0.1.0";
+static const char *kFirmwareVersion = "0.2.0";
 static const uint16_t kMaxQueuedObservations = 300;
+static const uint16_t kMaxObservationsPerPost = 30;
 static const uint32_t kWifiConnectTimeoutMs = 30000;
-static const uint32_t kPostIntervalMs = 30000;
+static const uint32_t kHeartbeatIntervalMs = 30000;
+static const uint32_t kObservationPostIntervalMs = 30000;
 static const uint32_t kScanDurationSeconds = 5;
 static const long kGmtOffsetSeconds = 0;
 static const int kDaylightOffsetSeconds = 0;
@@ -26,14 +28,15 @@ struct Observation {
 
 Observation observations[kMaxQueuedObservations];
 uint16_t observationCount = 0;
-uint32_t lastPostMs = 0;
+uint32_t lastHeartbeatMs = 0;
+uint32_t lastObservationPostMs = 0;
 
 void setup() {
   Serial.begin(115200);
   delay(500);
 
-  connectWifi();
   configTime(kGmtOffsetSeconds, kDaylightOffsetSeconds, "pool.ntp.org", "time.nist.gov");
+  connectWifi();
 
   NimBLEDevice::init("");
   NimBLEDevice::setPower(ESP_PWR_LVL_P9);
@@ -47,9 +50,14 @@ void loop() {
   scanBleAdvertisements();
 
   const uint32_t nowMs = millis();
-  if (lastPostMs == 0 || nowMs - lastPostMs >= kPostIntervalMs) {
+  if (lastHeartbeatMs == 0 || nowMs - lastHeartbeatMs >= kHeartbeatIntervalMs) {
+    postHeartbeat();
+    lastHeartbeatMs = nowMs;
+  }
+
+  if (lastObservationPostMs == 0 || nowMs - lastObservationPostMs >= kObservationPostIntervalMs) {
     postObservations();
-    lastPostMs = nowMs;
+    lastObservationPostMs = nowMs;
   }
 }
 
@@ -103,7 +111,7 @@ void scanBleAdvertisements() {
 
 void queueObservation(const NimBLEAdvertisedDevice &device) {
   if (observationCount >= kMaxQueuedObservations) {
-    return;
+    dropOldestObservations(1);
   }
 
   Observation &observation = observations[observationCount++];
@@ -113,9 +121,40 @@ void queueObservation(const NimBLEAdvertisedDevice &device) {
   observation.rssi = device.getRSSI();
 }
 
+void postHeartbeat() {
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("Skipping heartbeat because Wi-Fi is disconnected.");
+    return;
+  }
+
+  String timestamp = currentIsoTimestamp();
+  if (timestamp.length() == 0) {
+    Serial.println("Skipping heartbeat until NTP time is available.");
+    return;
+  }
+
+  String payload = buildHeartbeatPayload(timestamp);
+  int statusCode = postJson("/api/scanner/heartbeat", payload);
+  Serial.printf(
+    "Heartbeat diagnostics: wifi=%d rssi=%d payload_bytes=%u free_heap=%u\n",
+    WiFi.status(),
+    WiFi.RSSI(),
+    payload.length(),
+    ESP.getFreeHeap()
+  );
+  Serial.printf("POST heartbeat -> %d\n", statusCode);
+  if (statusCode < 0) {
+    Serial.printf("HTTP error: %s\n", httpErrorName(statusCode));
+  }
+}
+
 void postObservations() {
   if (WiFi.status() != WL_CONNECTED) {
     Serial.println("Skipping POST because Wi-Fi is disconnected.");
+    return;
+  }
+  if (observationCount == 0) {
+    Serial.println("Skipping observations POST because queue is empty.");
     return;
   }
 
@@ -125,43 +164,63 @@ void postObservations() {
     return;
   }
 
+  const uint16_t batchSize = min(observationCount, kMaxObservationsPerPost);
+  String payload = buildObservationPayload(timestamp, batchSize);
+  Serial.printf(
+    "Observation diagnostics: wifi=%d rssi=%d queued=%u batch=%u payload_bytes=%u free_heap=%u\n",
+    WiFi.status(),
+    WiFi.RSSI(),
+    observationCount,
+    batchSize,
+    payload.length(),
+    ESP.getFreeHeap()
+  );
+
+  int statusCode = postJson("/api/scanner/observations", payload);
+  Serial.printf("POST observations -> %d\n", statusCode);
+  if (statusCode < 0) {
+    Serial.printf("HTTP error: %s\n", httpErrorName(statusCode));
+  }
+
+  if (statusCode >= 200 && statusCode < 300) {
+    dropOldestObservations(batchSize);
+  }
+}
+
+int postJson(const char *path, const String &payload) {
   WiFiClientSecure client;
   configureTlsClient(client);
 
   HTTPClient http;
-  String url = String(API_BASE_URL) + "/api/scanner/observations";
+  String url = String(API_BASE_URL) + path;
   if (!http.begin(client, url)) {
     Serial.println("HTTP begin failed.");
-    return;
+    return -6;
   }
 
   http.addHeader("Content-Type", "application/json");
   http.addHeader("Authorization", String("Bearer ") + SCANNER_TOKEN);
 
-  String payload = buildObservationPayload(timestamp);
-  Serial.printf(
-    "POST diagnostics: wifi=%d rssi=%d queued=%u payload_bytes=%u free_heap=%u\n",
-    WiFi.status(),
-    WiFi.RSSI(),
-    observationCount,
-    payload.length(),
-    ESP.getFreeHeap()
-  );
   int statusCode = http.POST(payload);
   String response = http.getString();
   http.end();
 
-  Serial.printf("POST %s -> %d\n", url.c_str(), statusCode);
-  if (statusCode < 0) {
-    Serial.printf("HTTP error: %s\n", httpErrorName(statusCode));
-  }
   if (response.length() > 0) {
     Serial.println(response);
   }
+  return statusCode;
+}
 
-  if (statusCode >= 200 && statusCode < 300) {
+void dropOldestObservations(uint16_t count) {
+  if (count >= observationCount) {
     observationCount = 0;
+    return;
   }
+
+  for (uint16_t i = count; i < observationCount; i++) {
+    observations[i - count] = observations[i];
+  }
+  observationCount -= count;
 }
 
 const char *httpErrorName(int statusCode) {
@@ -202,17 +261,32 @@ void configureTlsClient(WiFiClientSecure &client) {
 }
 
 String buildObservationPayload(const String &timestamp) {
+  return buildObservationPayload(timestamp, observationCount);
+}
+
+String buildHeartbeatPayload(const String &timestamp) {
   String payload;
-  payload.reserve(128 + (observationCount * 96));
+  payload.reserve(128);
   payload += "{\"scanner_id\":\"";
   payload += jsonEscape(SCANNER_ID);
   payload += "\",\"firmware_version\":\"";
   payload += jsonEscape(kFirmwareVersion);
   payload += "\",\"timestamp\":\"";
   payload += jsonEscape(timestamp);
+  payload += "\"}";
+  return payload;
+}
+
+String buildObservationPayload(const String &timestamp, uint16_t count) {
+  String payload;
+  payload.reserve(128 + (count * 96));
+  payload += "{\"scanner_id\":\"";
+  payload += jsonEscape(SCANNER_ID);
+  payload += "\",\"timestamp\":\"";
+  payload += jsonEscape(timestamp);
   payload += "\",\"observations\":[";
 
-  for (uint16_t i = 0; i < observationCount; i++) {
+  for (uint16_t i = 0; i < count; i++) {
     if (i > 0) {
       payload += ",";
     }
