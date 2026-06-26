@@ -11,6 +11,39 @@ npm run test
 npm run dev
 ```
 
+## CART-01 Vercel Pilot
+
+The Supabase cloud project is linked with `supabase/config.toml`. Keep `.env.local`
+and `firmware/esp32-c3-scanner/config.h` private.
+
+Required Vercel production environment variables:
+
+```text
+NEXT_PUBLIC_SUPABASE_URL
+SUPABASE_SERVICE_ROLE_KEY
+ADMIN_SHARED_SECRET
+SCANNER_TOKEN_PEPPER
+```
+
+After deployment, register the first scanner with:
+
+```bash
+curl -X POST "$API_BASE_URL/api/admin/scanners" \
+  -H "content-type: application/json" \
+  -H "x-admin-secret: $ADMIN_SHARED_SECRET" \
+  -d '{"scanner_code":"scanner-cart-01","cart_code":"CART-01","name":"CART-01 ESP32-C3"}'
+```
+
+The response token is shown only once. Put it in
+`firmware/esp32-c3-scanner/config.h` with the Vercel API base URL.
+
+To manually refresh dashboard anomaly data during the pilot:
+
+```bash
+curl -X POST "$API_BASE_URL/api/admin/recalculate-cart-status" \
+  -H "x-admin-secret: $ADMIN_SHARED_SECRET"
+```
+
 ## MVP Accuracy Model
 
 Passive BLE scan results are treated as suspected evidence. The dashboard should not label a device as confirmed present unless a future active iPad check-in mechanism is added.

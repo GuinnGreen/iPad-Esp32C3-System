@@ -4,3 +4,4 @@ node_modules/
 .DS_Store
 .superpowers/
 tsconfig.tsbuildinfo
+firmware/esp32-c3-scanner/config.h
