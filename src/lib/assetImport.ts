@@ -29,23 +29,41 @@ export type ImportPreview = {
   warnings: string[];
 };
 
-type RawAssetRow = Record<(typeof REQUIRED_COLUMNS)[number], string>;
+type RawAssetRow = Record<string, string>;
 
 type UsernameParseResult = Pick<ImportedIpad, "role" | "cartCode" | "seatLabel"> & {
   sortOrder: number | null;
 };
 
-const REQUIRED_COLUMNS = [
-  "Display Name",
-  "Username",
-  "Wi-Fi MAC Address",
-  "Serial Number",
-  "OS Version",
-  "Bluetooth Low Energy Capability",
-  "Last Inventory Update",
-  "UDID",
-  "Bluetooth MAC Address"
-] as const;
+const REQUIRED_COLUMN_ALIASES = {
+  displayName: ["Display Name", "Device Name", "Name"],
+  username: ["Username", "User Name", "Assigned User", "User"],
+  wifiMac: ["Wi-Fi MAC Address", "WiFi MAC Address", "Wifi MAC Address", "Wi-Fi MAC"],
+  serialNumber: ["Serial Number", "Serial"],
+  osVersion: ["OS Version", "iOS Version", "Operating System Version"],
+  bleCapability: [
+    "Bluetooth Low Energy Capability",
+    "BLE Capable",
+    "Bluetooth Low Energy Capable"
+  ],
+  lastInventoryUpdate: ["Last Inventory Update", "Last Check-in", "Last Inventory"],
+  udid: ["UDID", "Device UDID"],
+  bluetoothMac: ["Bluetooth MAC Address", "Bluetooth MAC", "Bluetooth Address"]
+} as const;
+
+type RequiredColumnKey = keyof typeof REQUIRED_COLUMN_ALIASES;
+
+const REQUIRED_COLUMN_LABELS: Record<RequiredColumnKey, string> = {
+  displayName: "Display Name",
+  username: "Username",
+  wifiMac: "Wi-Fi MAC Address",
+  serialNumber: "Serial Number",
+  osVersion: "OS Version",
+  bleCapability: "Bluetooth Low Energy Capability",
+  lastInventoryUpdate: "Last Inventory Update",
+  udid: "UDID",
+  bluetoothMac: "Bluetooth MAC Address"
+};
 
 const REQUIRED_CART_COUNT = 17;
 
@@ -60,9 +78,11 @@ export function parseAssetCsv(csvText: string): ImportPreview {
   const warnings: string[] = [];
   const fields = parsed.meta.fields ?? [];
 
-  for (const column of REQUIRED_COLUMNS) {
-    if (!fields.includes(column)) {
-      errors.push(`Missing required column: ${column}`);
+  const columnMap = resolveRequiredColumns(fields);
+
+  for (const key of Object.keys(REQUIRED_COLUMN_ALIASES) as RequiredColumnKey[]) {
+    if (!columnMap[key]) {
+      errors.push(`Missing required column: ${REQUIRED_COLUMN_LABELS[key]}`);
     }
   }
 
@@ -82,10 +102,10 @@ export function parseAssetCsv(csvText: string): ImportPreview {
   const ipads: ImportedIpad[] = [];
 
   for (const row of parsed.data) {
-    const displayName = clean(row["Display Name"]);
-    const username = clean(row.Username);
-    const serialNumber = clean(row["Serial Number"]);
-    const udid = clean(row.UDID);
+    const displayName = cleanRequired(row, columnMap, "displayName");
+    const username = cleanRequired(row, columnMap, "username");
+    const serialNumber = cleanRequired(row, columnMap, "serialNumber");
+    const udid = cleanRequired(row, columnMap, "udid");
 
     addDuplicateError(errors, seenDisplayNames, displayName, "Display Name");
     addDuplicateError(errors, seenUsernames, username, "Username");
@@ -94,7 +114,7 @@ export function parseAssetCsv(csvText: string): ImportPreview {
 
     const usernameInfo = parseUsername(username, displayName, errors);
     const sourceLastInventoryUpdate = normalizeLastInventoryUpdate(
-      clean(row["Last Inventory Update"]),
+      cleanRequired(row, columnMap, "lastInventoryUpdate"),
       displayName,
       errors
     );
@@ -116,10 +136,10 @@ export function parseAssetCsv(csvText: string): ImportPreview {
       seatLabel: usernameInfo.seatLabel,
       serialNumber,
       udid,
-      wifiMac: clean(row["Wi-Fi MAC Address"]),
-      bluetoothMac: clean(row["Bluetooth MAC Address"]),
-      osVersion: clean(row["OS Version"]),
-      bleCapability: clean(row["Bluetooth Low Energy Capability"]),
+      wifiMac: cleanRequired(row, columnMap, "wifiMac"),
+      bluetoothMac: cleanRequired(row, columnMap, "bluetoothMac"),
+      osVersion: cleanRequired(row, columnMap, "osVersion"),
+      bleCapability: cleanRequired(row, columnMap, "bleCapability"),
       sourceLastInventoryUpdate
     });
   }
@@ -136,6 +156,36 @@ export function parseAssetCsv(csvText: string): ImportPreview {
   }
 
   return { carts, ipads, errors, warnings };
+}
+
+function resolveRequiredColumns(fields: string[]): Partial<Record<RequiredColumnKey, string>> {
+  const normalizedFieldByName = new Map(fields.map((field) => [normalizeHeader(field), field]));
+  const columnMap: Partial<Record<RequiredColumnKey, string>> = {};
+
+  for (const key of Object.keys(REQUIRED_COLUMN_ALIASES) as RequiredColumnKey[]) {
+    for (const alias of REQUIRED_COLUMN_ALIASES[key]) {
+      const field = normalizedFieldByName.get(normalizeHeader(alias));
+      if (field) {
+        columnMap[key] = field;
+        break;
+      }
+    }
+  }
+
+  return columnMap;
+}
+
+function cleanRequired(
+  row: RawAssetRow,
+  columnMap: Partial<Record<RequiredColumnKey, string>>,
+  key: RequiredColumnKey
+): string {
+  const field = columnMap[key];
+  return field ? clean(row[field]) : "";
+}
+
+function normalizeHeader(header: string): string {
+  return header.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 function parseUsername(

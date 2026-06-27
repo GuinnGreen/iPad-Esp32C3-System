@@ -54,7 +54,8 @@ describe("admin web UI components", () => {
 
     const importForm = renderToStaticMarkup(React.createElement(ImportForm));
     expect(importForm).toContain('type="file"');
-    expect(importForm).toContain("瀏覽器端不保存管理密鑰");
-    expect(importForm).toContain("disabled");
+    expect(importForm).toContain("Jamf Pro 裝置清單 CSV");
+    expect(importForm).toContain("預覽匯入");
+    expect(importForm).toContain("套用匯入");
   });
 });

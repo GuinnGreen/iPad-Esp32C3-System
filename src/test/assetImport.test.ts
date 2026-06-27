@@ -11,6 +11,39 @@ YZES_SPECIAL_001,漁光01,60:95:BD:AA:AA:03,163.26.45.250,,SPECIAL01,26.5,Capabl
 YZES_SPECIAL_002,超級老師機,60:95:BD:AA:AA:04,163.26.45.250,,SPECIAL02,26.5,Capable,2026-06-24 04:06:44,special-udid-02, ,60:95:BD:BB:BB:04`;
 
 describe("parseAssetCsv", () => {
+  it("imports Jamf Pro inventory CSV headers through the standard asset model", () => {
+    const jamfCsv = `Device Name,Username,WiFi MAC Address,Serial Number,OS Version,BLE Capable,Last Inventory Update,UDID,Bluetooth MAC Address
+YZES_IPAD9_001,01_學生01,60:95:BD:AA:AA:01,STUDENT01,26.5,Yes,2026-06-24 01:06:44,student-udid-01,60:95:BD:BB:BB:01
+YZES_IPAD9_028,教師_01,60:95:BD:AA:AA:02,TEACHER01,26.5,Yes,2026-06-24 02:06:44,teacher-udid-01,60:95:BD:BB:BB:02`;
+
+    const result = parseAssetCsv(jamfCsv);
+
+    expect(result.errors).toEqual([]);
+    expect(result.carts).toContainEqual({
+      cartCode: "CART-01",
+      name: "第 1 車",
+      sortOrder: 1,
+      isRequiredInventory: true
+    });
+    expect(result.ipads).toEqual([
+      expect.objectContaining({
+        displayName: "YZES_IPAD9_001",
+        username: "01_學生01",
+        serialNumber: "STUDENT01",
+        bleCapability: "Yes",
+        role: "student",
+        cartCode: "CART-01"
+      }),
+      expect.objectContaining({
+        displayName: "YZES_IPAD9_028",
+        username: "教師_01",
+        serialNumber: "TEACHER01",
+        role: "teacher",
+        cartCode: "CART-01"
+      })
+    ]);
+  });
+
   it("maps student and teacher usernames to CART-01", () => {
     const result = parseAssetCsv(csv);
 
